@@ -68,21 +68,23 @@ After selecting the file, InstEd will display the binary size in bytes; click OK
 
 This step embeds the payload directly into the MSI's Binary stream so it travels with the installer rather than relying on external files that could fail to resolve during deployment.
 
-![Binary Bytes](/assets/posts/afterloadingbinary.png)
-
 Next, navigate to the `CustomAction` table and add a new row. Set the `Action` column to a descriptive string like `Run`; this is the identifier you will reference when scheduling the action later. 
 
 Set the `Type` column to `0x00C2` (306 in decimal). This specific type value is critical because it tells the Windows Installer engine to execute an executable file stored in the Binary table: the `0x0002` flag indicates the source is from the Binary table rather than a file path on disk, and the `0x00C0` flags indicate deferred execution with no impersonation, meaning the action runs under the SYSTEM account of the Windows Installer service rather than the installing user. Set the `Source` column to `AgentPayload` (matching the name you assigned in the Binary table), and leave both `Target` and `ExtendedType` columns empty since no command-line arguments or additional parameters are needed.
 
-![CustomAction](/assets/posts/afterloadingbinary.png)
+![CustomAction](/assets/posts/cat.png)
 
 Navigate to the `InstallExecuteSequence` table and add a new row to schedule when this Custom Action executes. Set the `Action` column to `Run` (matching the CustomAction entry you just created). Set the `Condition` column to `NOT REMOVE`. This condition is essential because it ensures the payload only executes during fresh installations or repairs, not during uninstallation. Without this condition, every time a user removes Notepad++, the backdoor would re-execute, potentially triggering detection alerts during routine software maintenance and creating unnecessary forensic artifacts. Set the `Sequence` number to `6500`. This number places the action after `InstallFiles` (typically at sequence 4000) and after most standard installation operations but before finalization actions like `InstallFinalize` (at 6600). 
 
+![InstallExecuteSequence](/assets/posts/IAE1.png)
+
 Choosing 6500 ensures all legitimate files are fully written to disk before the backdoor executes, preventing race conditions where the payload might run before its supporting environment is ready. 
 
-Save the modified MSI as `backdoor.msi` to preserve the original file. 
+Save the modified MSI as `backdoor.msi` to preserve the original file.
 
-Double-click `backdoor.msi` to install it normally. 
+Double-click `backdoor.msi` to install it normally.
+
+
 
 Once installation completes, check your Adaptix C2 console—you will see a successful callback confirming the payload executed with SYSTEM privileges. 
 
@@ -97,16 +99,22 @@ Meanwhile, Notepad++ opens and functions completely normally, providing no visua
 Transform-based backdooring offers superior operational security because it leaves the original Notepad++ MSI completely unmodified, preserving Don Ho's digital signature, certificate chain, and file hash. 
 
 Open the legitimate `npp.8.6.4.Installer.x64.msi` in InstEd and immediately select `Transform → New Transform` from the top menu. 
+![New Transform](/assets/posts/New-Transform.png)
 
 Creating this dummy transform first is a critical prerequisite: InstEd requires an active transform context before it can track any modifications as differential changes rather than direct edits to the base MSI. Without initializing a transform session, any changes you make would permanently alter the original MSI file, defeating the entire purpose of using transforms for stealth. The dummy transform establishes the tracking layer that allows InstEd to record your additions as delta records instead of overwriting the vendor's database.
-
-
 
 With the transform context active, repeat the exact same steps from Method 1: load `nothing.exe` into the `Binary` table with a memorable name like `Pain`, add a `CustomAction` row with `Type` set to `0x00C2` referencing that binary name, and schedule it in the `InstallExecuteSequence` at sequence `6500` with the `NOT REMOVE` condition. 
 
 As you make each modification, InstEd highlights the changed rows in green, visually distinguishing your additions from the original vendor data. This color-coding provides immediate confirmation that your changes are being tracked as transform deltas rather than permanent edits. 
 
-After completing all modifications, select `Transform → Generate Against`, choose the original Notepad++ MSI as the reference file, and save the output as `pure.mst`. 
+![Changes](/assets/posts/MST-Changes.png)
+
+After completing all modifications, select `Transform → Generate Against`
+
+![Generate Transform](/assets/posts/Generate-Transform.png)
+
+choose the original Notepad++ MSI as the reference file, and save the output as `pure.mst`. 
+![Transformed MST](/assets/posts/pure.png)
 
 This generates a standalone transform file containing only the database records you added, leaving the original MSI byte-for-byte identical to the vendor's release.
 
