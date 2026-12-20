@@ -82,9 +82,11 @@ Choosing 6500 ensures all legitimate files are fully written to disk before the 
 
 Save the modified MSI as `backdoor.msi` to preserve the original file.
 
+![Backdoored MSI](/assets/posts/finalmsi.png)
+
 Double-click `backdoor.msi` to install it normally.
 
-
+![MSI Execution](/assets/posts/backdoormsiexecution.png)
 
 Once installation completes, check your Adaptix C2 console—you will see a successful callback confirming the payload executed with SYSTEM privileges. 
 
