@@ -5,6 +5,8 @@ categories: ["MalDev"]
 tags: ["msi", "windows-installer", "initial-access", "red-teaming", "persistence"]
 ---
 
+![Introduction](/assets/posts/msi_crack.png)
+
 ## The Pre-MSI Era of Initial Access
 
 Before the widespread weaponization of Microsoft Installer packages, red team engagements and advanced threat actors relied heavily on traditional executable delivery methods to achieve initial access. The standard operational procedure often involved sending phishing emails with `.exe` attachments, hosting malicious binaries on web servers, or using macro-enabled Office documents to drop payloads. While effective, these approaches generated substantial telemetry. Antivirus engines flagged suspicious executables based on static signatures, EDR systems logged process creation events for dropped binaries, and users frequently hesitated to run unfamiliar `.exe` files from untrusted sources. When operators sought to avoid direct executable execution, they turned to script-based loaders or DLL side-loading, but these typically required spawning `cmd.exe`, `powershell.exe`, or `regsvr32.exe` as intermediary processes. These high-footprint behaviors made traditional initial access a prime target for defensive controls, forcing attackers into a constant game of cat-and-mouse against increasingly sophisticated detection heuristics.
