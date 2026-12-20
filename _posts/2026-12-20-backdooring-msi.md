@@ -135,7 +135,7 @@ Without the `TRANSFORMS=` parameter, Windows Installer ignores the MST file enti
 
 After execution, check your Adaptix C2 console for the expected callback.
 
-![C2 Callback](/assets/posts/Callback.png)
+![C2 Callback](/assets/posts/finalcallback.png)
 
 The fundamental difference between the two methods lies in what gets modified and how detection surfaces respond. In Method 1, the MSI file itself is permanently altered: its digital signature is broken, its hash changes, and static analysis tools immediately flag it as tampered. The backdoor is self-contained within a single file that executes automatically when double-clicked, making it convenient but forensically obvious. In Method 2, the original MSI remains cryptographically pristine: signatures validate, hashes match vendor baselines, and pre-installation inspection reveals zero anomalies. The malicious logic exists only in the separate `.mst` file and is applied transiently in memory during installation. 
 
