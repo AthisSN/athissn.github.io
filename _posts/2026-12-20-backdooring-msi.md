@@ -61,6 +61,8 @@ Without the `TRANSFORMS=` parameter, Windows Installer ignores the MST file enti
 
 ## Situational Awareness: How the Binary Table Writes Files
 
+![Introduction](/assets/posts/msi_tables.png)
+
 Understanding how the Binary Table interacts with the File Table is essential for predicting where backdoor payloads will land on disk. When the Windows Installer engine processes the `InstallFiles` standard action, it performs a multi-step resolution process: it queries the File Table to identify all files belonging to components marked for installation, reads the `FileName` column to determine the destination filename, resolves the parent component's directory via the Component Table, reads the `Directory_` column to determine the absolute installation path, and if the file's source is referenced in the Binary Table, extracts the binary stream data and writes it to the resolved destination path. This means the exact location where a backdoor binary lands is deterministically predictable by inspecting the File Table and Component Table. If the File Table specifies `Name="npp_update_helper.exe"` and the Component Table resolves to `[ProgramFiles64Folder]Notepad++\`, the payload will be written to `C:\Program Files\Notepad++\npp_update_helper.exe`. Defenders can use this deterministic mapping to build allowlists of expected file paths for legitimate installers and flag any deviations as suspicious.
 
 ## Defensive Perspectives: Detection and Evasion Mechanics
