@@ -9,6 +9,8 @@ tags: ["msi", "windows-installer", "initial-access", "red-teaming", "persistence
 
 ## The Pre-MSI Era of Initial Access
 
+![Introduction](/assets/posts/legacy_flow.png)
+
 Before the widespread weaponization of Microsoft Installer packages, red team engagements and advanced threat actors relied heavily on traditional executable delivery methods to achieve initial access. The standard operational procedure often involved sending phishing emails with `.exe` attachments, hosting malicious binaries on web servers, or using macro-enabled Office documents to drop payloads. While effective, these approaches generated substantial telemetry. Antivirus engines flagged suspicious executables based on static signatures, EDR systems logged process creation events for dropped binaries, and users frequently hesitated to run unfamiliar `.exe` files from untrusted sources. When operators sought to avoid direct executable execution, they turned to script-based loaders or DLL side-loading, but these typically required spawning `cmd.exe`, `powershell.exe`, or `regsvr32.exe` as intermediary processes. These high-footprint behaviors made traditional initial access a prime target for defensive controls, forcing attackers into a constant game of cat-and-mouse against increasingly sophisticated detection heuristics.
 
 ## The Paradigm Shift Introduced by MSI Backdooring
@@ -30,6 +32,8 @@ To truly understand how an MSI backdoor operates, one must first understand that
 | Property Table | Holds runtime variables like INSTALLDIR | Can be manipulated to redirect payload installation paths |
 
 ## Windows APIs and the msiexec Execution Context
+
+![Introduction](/assets/posts/msi_flow.png)
 
 Windows APIs are the fundamental building blocks for interacting with the operating system, and understanding how `msiexec.exe` leverages them is critical for both offensive and defensive practitioners. The Windows Installer service interacts with core APIs such as `MsiOpenDatabase` to parse MSI packages, `MsiDoAction` to execute specific installation sequences, and `CreateProcessW` to spawn child processes defined in Custom Actions. A backdoored MSI cannot rely on the operator manually executing commands; instead, the malicious logic is encoded directly into the database tables and executed automatically by the Windows Installer engine. When a Custom Action of Type 306 (executable) is triggered, `msiexec.exe` calls `CreateProcessW` with SYSTEM-level privileges if the action is marked as deferred and non-impersonated. This execution context is what makes MSI backdoors so dangerous: the Windows Installer service runs under `NT AUTHORITY\SYSTEM`, meaning any Custom Action scheduled with `Execute="deferred"` and `Impersonate="no"` inherits maximum privileges without triggering UAC prompts, exploit chains, or obvious privilege escalation artifacts in security logs. A standard user installing a seemingly harmless utility could inadvertently grant SYSTEM-level access to a malicious payload hidden within the installer, with no indication that elevated privileges were ever requested or granted.
 
