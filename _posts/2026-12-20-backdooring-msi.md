@@ -72,7 +72,7 @@ This step embeds the payload directly into the MSI's Binary stream so it travels
 
 Next, navigate to the `CustomAction` table and add a new row. Set the `Action` column to a descriptive string like `Run`; this is the identifier you will reference when scheduling the action later. 
 
-Set the `Type` column to `0x00C2` (306 in decimal). This specific type value is critical because it tells the Windows Installer engine to execute an executable file stored in the Binary table: the `0x0002` flag indicates the source is from the Binary table rather than a file path on disk, and the `0x00C0` flags indicate deferred execution with no impersonation, meaning the action runs under the SYSTEM account of the Windows Installer service rather than the installing user. Set the `Source` column to `AgentPayload` (matching the name you assigned in the Binary table), and leave both `Target` and `ExtendedType` columns empty since no command-line arguments or additional parameters are needed.
+Set the `Type` column to `0x00C2` (306 in decimal). This specific type value is critical because it tells the Windows Installer engine to execute an executable file stored in the Binary table: the `0x0002` flag indicates the source is from the Binary table rather than a file path on disk, and the `0x00C0` flags indicate deferred execution with no impersonation, meaning the action runs under the SYSTEM account of the Windows Installer service rather than the installing user. Set the `Source` column to `Pain` (matching the name you assigned in the Binary table), and leave both `Target` and `ExtendedType` columns empty since no command-line arguments or additional parameters are needed.
 
 ![CustomAction](/assets/posts/cat.png)
 
