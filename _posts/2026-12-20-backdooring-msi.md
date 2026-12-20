@@ -24,7 +24,9 @@ Unlike standalone executables, MSIs are perceived as legitimate software install
 
 ## Understanding MSI Internals and COM Structured Storage
 
-To truly understand how an MSI backdoor operates, one must first understand that an MSI is not a traditional executable but a relational database wrapped in COM Structured Storage. When a developer creates an installer, they are not writing compiled machine code; they are populating database tables that instruct the Windows Installer service what to do. An MSI file contains distinct streams analogous to folders and files within a ZIP archive, with the most critical being the Database Stream which houses relational tables governing every aspect of installation. The File Table maps components to source paths and destination directories, telling Windows exactly where to copy each file. The Registry Table defines key-value pairs to create or modify. The CustomAction Table defines arbitrary code execution points. And the Binary Table stores executable resources needed during the installation process itself. When `msiexec.exe` processes an MSI, it opens this embedded database and executes SQL-like queries against these tables, meaning two MSIs with identical external appearances can have radically different behaviors based solely on internal table contents, creating perfect camouflage for malicious modifications that preserve file hashes, digital signatures, and visual metadata.
+To truly understand how an MSI backdoor operates, one must first understand that an MSI is not a traditional executable but a relational database wrapped in COM Structured Storage. When a developer creates an installer, they are not writing compiled machine code; they are populating database tables that instruct the Windows Installer service what to do. An MSI file contains distinct streams analogous to folders and files within a ZIP archive, with the most critical being the Database Stream which houses relational tables governing every aspect of installation. The File Table maps components to source paths and destination directories, telling Windows exactly where to copy each file. The Registry Table defines key-value pairs to create or modify. 
+
+The CustomAction Table defines arbitrary code execution points. And the Binary Table stores executable resources needed during the installation process itself. When `msiexec.exe` processes an MSI, it opens this embedded database and executes SQL-like queries against these tables, meaning two MSIs with identical external appearances can have radically different behaviors based solely on internal table contents, creating perfect camouflage for malicious modifications that preserve file hashes, digital signatures, and visual metadata.
 
 ### Key MSI Database Tables
 
@@ -40,7 +42,11 @@ To truly understand how an MSI backdoor operates, one must first understand that
 
 ![Introduction](/assets/posts/msi_flow.png)
 
-Windows APIs are the fundamental building blocks for interacting with the operating system, and understanding how `msiexec.exe` leverages them is critical for both offensive and defensive practitioners. The Windows Installer service interacts with core APIs such as `MsiOpenDatabase` to parse MSI packages, `MsiDoAction` to execute specific installation sequences, and `CreateProcessW` to spawn child processes defined in Custom Actions. A backdoored MSI cannot rely on the operator manually executing commands; instead, the malicious logic is encoded directly into the database tables and executed automatically by the Windows Installer engine. When a Custom Action of Type 306 (executable) is triggered, `msiexec.exe` calls `CreateProcessW` with SYSTEM-level privileges if the action is marked as deferred and non-impersonated. This execution context is what makes MSI backdoors so dangerous: the Windows Installer service runs under `NT AUTHORITY\SYSTEM`, meaning any Custom Action scheduled with `Execute="deferred"` and `Impersonate="no"` inherits maximum privileges without triggering UAC prompts, exploit chains, or obvious privilege escalation artifacts in security logs. A standard user installing a seemingly harmless utility could inadvertently grant SYSTEM-level access to a malicious payload hidden within the installer, with no indication that elevated privileges were ever requested or granted.
+Windows APIs are the fundamental building blocks for interacting with the operating system, and understanding how `msiexec.exe` leverages them is critical for both offensive and defensive practitioners. The Windows Installer service interacts with core APIs such as `MsiOpenDatabase` to parse MSI packages, `MsiDoAction` to execute specific installation sequences, and `CreateProcessW` to spawn child processes defined in Custom Actions. 
+
+A backdoored MSI cannot rely on the operator manually executing commands; instead, the malicious logic is encoded directly into the database tables and executed automatically by the Windows Installer engine. When a Custom Action of Type 306 (executable) is triggered, `msiexec.exe` calls `CreateProcessW` with SYSTEM-level privileges if the action is marked as deferred and non-impersonated. This execution context is what makes MSI backdoors so dangerous: the Windows Installer service runs under `NT AUTHORITY\SYSTEM`, meaning any Custom Action scheduled with `Execute="deferred"` and `Impersonate="no"` inherits maximum privileges without triggering UAC prompts, exploit chains, or obvious privilege escalation artifacts in security logs. 
+
+A standard user installing a seemingly harmless utility could inadvertently grant SYSTEM-level access to a malicious payload hidden within the installer, with no indication that elevated privileges were ever requested or granted.
 
 ## Getting Hands Dirty: Backdooring Notepad++ with Adaptix C2
 
@@ -53,6 +59,8 @@ For both methods demonstrated below, we use **InstEd** as our primary MSI editin
 The traditional approach involves directly modifying the Notepad++ MSI database using InstEd to embed our Adaptix-generated payload and schedule its execution through a Custom Action within the InstallExecuteSequence. 
 
 Open the original `npp.8.6.4.Installer.x64.msi` in InstEd and navigate to the `Binary` table. Click "Add" to create a new row, assign a memorable name such as `Pain`, and browse to select your `nothing.exe` file generated by Adaptix. 
+
+![Agent into InstEd](/assets/posts/BinarTable-2.png)
 
 
 After selecting the file, InstEd will display the binary size in bytes; click OK to confirm. 
