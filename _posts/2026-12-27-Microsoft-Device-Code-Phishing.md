@@ -273,7 +273,7 @@ Navigating to the Tokens dropdown confirms receipt of both artifacts for the com
 while the access token enables immediate API interaction.
 ![Access-Token](/assets/posts/Access-Token.png)
 
-With these tokens, an operator can immediately begin enumerating Entra ID objects, reading mailbox contents, accessing OneDrive/SharePoint files, extracting Teams messages, and mapping organizational privilege relationships — all without triggering interactive authentication telemetry. However, the scope of accessible operations is strictly bounded by the delegated permissions granted during consent; a token limited to `User.Read` permits only self-profile enumeration, while `Directory.Read.All` enables full tenant-wide reconnaissance.
+With these tokens, an operator can immediately begin enumerating Entra ID objects, reading mailbox contents, accessing OneDrive/SharePoint files, extracting Teams messages, and mapping organizational privilege relationships - all without triggering interactive authentication telemetry. However, the scope of accessible operations is strictly bounded by the delegated permissions granted during consent; a token limited to `User.Read` permits only self-profile enumeration, while `Directory.Read.All` enables full tenant-wide reconnaissance.
 
 Even with minimal scopes, attackers can still perform targeted intelligence gathering on the authenticated user’s own data, establish persistence through user-level app registrations, and pivot to additional accounts via shared resources or forwarded communications. The specific exploitation paths enabled by each permission tier, lateral movement techniques leveraging harvested tokens, and advanced post-compromise workflows will be covered in detail in upcoming articles.
 
