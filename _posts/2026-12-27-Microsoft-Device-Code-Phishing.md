@@ -67,7 +67,7 @@ These groups share common operational patterns: they treat OAuth tokens as first
 
 ## Microsoft Tokens: Access Tokens, Refresh Tokens, Scopes, and Entra ID Enumeration Depth
 
-![Token-Access](/assets/posts/token-access-refresh-id.png)
+![Token-Access](/assets/posts/tokens-access-refresh-id.png)
 
 Understanding the token taxonomy is essential for both executing and defending against device code phishing. Microsoft’s identity platform issues multiple token types with distinct purposes, lifetimes, and security properties. Confusing these tokens leads to operational failures during attacks and blind spots during defense.
 
@@ -153,7 +153,7 @@ The Device Authorization Grant (RFC 8628) was designed specifically for devices 
 
 ## Device Code Flow in OAuth 2.0
 
-![Device-Code-Flow](/assets/posts/device-code-flpw.png)
+![Device-Code-Flow](/assets/posts/device-code-flow.png)
 
 The Device Authorization Grant follows a six-step sequence that separates the authorization request from the user authentication:
 
@@ -233,7 +233,49 @@ Key capabilities relevant to device code phishing follow-up include:
 -   **Teams Data Extraction:** Access chat history, channel messages, and shared files within Microsoft Teams.
 -   **Token Management:** Automatic refresh token rotation, scope validation, and session persistence across tool restarts.
 
-Here is the corrected and updated Markdown content with the requested changes applied to the detection section and weaknesses:
+### Practical Demonstration: Device Code Phishing with GraphSpy
+
+To demonstrate the end-to-end device code phishing workflow, we will use **GraphSpy**, an open-source offensive tool designed for interacting with Microsoft Graph API using harvested OAuth tokens. After installing GraphSpy from its official repository and launching it via the `graphspy` command, the tool exposes a local web interface at a localhost endpoint.
+
+![GraphSpy](/assets/posts/graph.png)
+
+Navigating to this URL reveals the GraphSpy dashboard, 
+![Device-Code-Page](/assets/posts/Device-Code-Page.png)
+
+where our primary focus is the **Device Code** feature located under the Tokens dropdown menu. This section displays a default resource of `https://graph.microsoft.com` — the unified API endpoint for accessing Microsoft 365 services including Exchange Online, SharePoint, Teams, and Entra ID - along with its associated client ID.
+
+Clicking "Submit Code" generates a valid device authorization request, displaying the user code in both a popup notification and the persistent device code list at the bottom of the interface, from which it can be copied.
+
+![Generation](/assets/posts/Device-Code-Generation.png)
+
+For this demonstration, I have configured a test Azure tenant with a simulated victim account (`victimuser`). In a real-world engagement, the attacker would deliver the device code URL through pretexted communication (email, Teams message, or other social engineering vectors) to convince the target to visit `https://microsoft.com/devicelogin`. For simulation purposes, we proceed directly to the legitimate Microsoft device login portal.
+
+![Pre-Code](/assets/posts/Pre-Code.png)
+
+After entering the generated device code and clicking next, we are presented with the standard Microsoft authentication page. We authenticate as `victimuser`, 
+![Email](/assets/posts/Email.png)
+
+enter the password, 
+![Password](/assets/posts/Password.png)
+
+and approve the consent prompt when requested.
+![Post-Code](/assets/posts/Consent.png)
+
+Upon successful authorization, Microsoft confirms sign-in to the Office application on the device. 
+![Consent](/assets/posts/Post-Code.png)
+
+Returning to GraphSpy, the device code entry now appears in green, indicating that both the access token and refresh token have been successfully harvested.
+![Success](/assets/posts/Success.png)
+
+Navigating to the Tokens dropdown confirms receipt of both artifacts for the compromised account. The refresh token provides persistent access without re-authentication,
+![Refresh-Token](/assets/posts/Refresh-Token.png)
+
+while the access token enables immediate API interaction.
+![Access-Token](/assets/posts/Access-Token.png)
+
+With these tokens, an operator can immediately begin enumerating Entra ID objects, reading mailbox contents, accessing OneDrive/SharePoint files, extracting Teams messages, and mapping organizational privilege relationships — all without triggering interactive authentication telemetry. However, the scope of accessible operations is strictly bounded by the delegated permissions granted during consent; a token limited to `User.Read` permits only self-profile enumeration, while `Directory.Read.All` enables full tenant-wide reconnaissance.
+
+Even with minimal scopes, attackers can still perform targeted intelligence gathering on the authenticated user’s own data, establish persistence through user-level app registrations, and pivot to additional accounts via shared resources or forwarded communications. The specific exploitation paths enabled by each permission tier, lateral movement techniques leveraging harvested tokens, and advanced post-compromise workflows will be covered in detail in upcoming articles.
 
 ### Defensive Countermeasures: Detecting Device Code Phishing & Post-Exploitation
 
