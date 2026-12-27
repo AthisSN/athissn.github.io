@@ -144,7 +144,7 @@ For deep tenant mapping, the ideal scope combination is `User.Read.All + Group.R
 
 ## OAuth 2.0 101
 
-OAuth 2.0 is an authorization framework - not an authentication protocol — that enables third-party applications to obtain limited access to user accounts on an HTTP service. It decouples authentication (verifying who the user is) from authorization (granting what the application can do). This separation is what makes OAuth powerful and, simultaneously, what makes it exploitable.
+OAuth 2.0 is an authorization framework - not an authentication protocol - that enables third-party applications to obtain limited access to user accounts on an HTTP service. It decouples authentication (verifying who the user is) from authorization (granting what the application can do). This separation is what makes OAuth powerful and, simultaneously, what makes it exploitable.
 
 The core participants in any OAuth 2.0 flow are:
 
@@ -163,7 +163,7 @@ OAuth 2.0 defines several grant types optimized for different application archit
 | Resource Owner Password | Legacy trusted apps (discouraged) | User credentials sent directly to client |
 | **Device Authorization** | **Input-constrained devices** | **User authenticates on separate device** |
 
-The Device Authorization Grant (RFC 8628) was designed specifically for devices lacking browsers or input capabilities: smart TVs, IoT sensors, CLI tools, and headless servers. The fundamental insight is elegant: if the device can’t display a login page, let the user authenticate on a device that *can* (their phone or laptop), then link the two sessions through a short-lived user code. This design assumption — that the device initiating the flow is genuinely input-constrained — is the trust model that device code phishing exploits.
+The Device Authorization Grant (RFC 8628) was designed specifically for devices lacking browsers or input capabilities: smart TVs, IoT sensors, CLI tools, and headless servers. The fundamental insight is elegant: if the device can’t display a login page, let the user authenticate on a device that *can* (their phone or laptop), then link the two sessions through a short-lived user code. This design assumption - that the device initiating the flow is genuinely input-constrained — is the trust model that device code phishing exploits.
 
 ## Device Code Flow in OAuth 2.0
 
@@ -176,7 +176,7 @@ The Device Authorization Grant follows a six-step sequence that separates the au
 5.  **Token Polling:** The client repeatedly POSTs to the `/token` endpoint with the `device_code`, waiting for the user to complete step 4. Responses include `authorization_pending` (keep polling), `slow_down` (increase interval), or success/failure.
 6.  **Token Issuance:** Once the user completes authentication, the `/token` endpoint returns the full token set (access, refresh, ID tokens). The client now has authorized access.
 
-The critical security property of this flow is that **the client never sees the user’s credentials**. The user authenticates directly with the authorization server. The client only receives tokens *after* successful authentication and consent. This is why device code phishing is so dangerous: the user is performing a legitimate authentication action on a legitimate domain, granting consent to what appears to be a legitimate application. The only malicious component is the client’s *intent* — which is invisible to both the user and the authorization server.
+The critical security property of this flow is that **the client never sees the user’s credentials**. The user authenticates directly with the authorization server. The client only receives tokens *after* successful authentication and consent. This is why device code phishing is so dangerous: the user is performing a legitimate authentication action on a legitimate domain, granting consent to what appears to be a legitimate application. The only malicious component is the client’s *intent* - which is invisible to both the user and the authorization server.
 
 ## Microsoft Device Code Flow
 
