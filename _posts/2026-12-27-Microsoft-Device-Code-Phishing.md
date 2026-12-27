@@ -240,6 +240,7 @@ To demonstrate the end-to-end device code phishing workflow, we will use **Graph
 ![GraphSpy](/assets/posts/graph.png)
 
 Navigating to this URL reveals the GraphSpy dashboard, 
+
 ![Device-Code-Page](/assets/posts/Device-Code-Page.png)
 
 where our primary focus is the **Device Code** feature located under the Tokens dropdown menu. This section displays a default resource of `https://graph.microsoft.com` - the unified API endpoint for accessing Microsoft 365 services including Exchange Online, SharePoint, Teams, and Entra ID - along with its associated client ID.
