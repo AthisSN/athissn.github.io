@@ -1,7 +1,7 @@
 ---
 title: "Microsoft Device Code Phishing"
 date: 2026-12-27T14:30:00+05:30
-categories: ["Red Teaming", "Initial Access"]
+categories: ["Red Teaming", "Initial Access", "Identity Attacks"]
 tags: ["oauth", "device-code-flow", "microsoft-entra", "phishing", "graph-api"]
 ---
 
@@ -253,10 +253,10 @@ For this demonstration, I have configured a test Azure tenant with a simulated v
 
 ![Pre-Code](/assets/posts/Pre-Code.png)
 
-After entering the generated device code and clicking next, we are presented with the standard Microsoft authentication page. We authenticate as `victimuser`, 
+After entering the generated device code and clicking next, we are presented with the standard Microsoft authentication page. We authenticate as `victimuser`:
 ![Email](/assets/posts/Email.png)
 
-enter the password, 
+enter the password:
 ![Password](/assets/posts/Password.png)
 
 and approve the consent prompt when requested.
