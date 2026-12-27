@@ -272,7 +272,7 @@ Navigating to the Tokens dropdown confirms receipt of both artifacts for the com
 ![Refresh-Token](/assets/posts/Refresh-Token.png)
 
 while the access token enables immediate API interaction.
-![Access-Token](/assets/posts/Access-Token.png)
+![Access-Token](/assets/posts/AT.png)
 
 With these tokens, an operator can immediately begin enumerating Entra ID objects, reading mailbox contents, accessing OneDrive/SharePoint files, extracting Teams messages, and mapping organizational privilege relationships - all without triggering interactive authentication telemetry. However, the scope of accessible operations is strictly bounded by the delegated permissions granted during consent; a token limited to `User.Read` permits only self-profile enumeration, while `Directory.Read.All` enables full tenant-wide reconnaissance.
 
