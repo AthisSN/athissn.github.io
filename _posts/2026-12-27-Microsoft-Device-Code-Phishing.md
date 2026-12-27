@@ -253,17 +253,20 @@ For this demonstration, I have configured a test Azure tenant with a simulated v
 
 ![Pre-Code](/assets/posts/Pre-Code.png)
 
-After entering the generated device code and clicking next, we are presented with the standard Microsoft authentication page. We authenticate as `victimuser`:
+After entering the generated device code and clicking next:
+![Post-Code](/assets/posts/Post-Code.png)
+
+we are presented with the standard Microsoft authentication page. We authenticate as `victimuser`:
 ![Email](/assets/posts/Email.png)
 
 enter the password:
 ![Password](/assets/posts/Password.png)
 
 and approve the consent prompt when requested.
-![Post-Code](/assets/posts/Consent.png)
+![Consent](/assets/posts/Consent.png)
 
-Upon successful authorization, Microsoft confirms sign-in to the Office application on the device. 
-![Consent](/assets/posts/Post-Code.png)
+Upon successful authorization, Microsoft confirms sign-in to the Office application on the device.
+![Final](/assets/posts/Final-Phase.png)
 
 Returning to GraphSpy, the device code entry now appears in green, indicating that both the access token and refresh token have been successfully harvested.
 ![Success](/assets/posts/Success.png)
