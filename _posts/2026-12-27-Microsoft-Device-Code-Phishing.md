@@ -65,7 +65,7 @@ Device code phishing has transitioned from a novel research technique to a stand
 
 These groups share common operational patterns: they treat OAuth tokens as first-class credentials equivalent to passwords, they automate token lifecycle management, and they design pretexts specifically around the *device code experience* rather than generic login scenarios. The sophistication gap between early adopters and current practitioners has narrowed significantly; what was once a specialized technique is now commodity infrastructure available through underground markets.
 
-## Microsoft Tokens: Access Tokens, Refresh Tokens, Scopes, and Entra ID Enumeration Depth
+## Microsoft Tokens: Access Tokens, Refresh Tokens, Scopes, and Entra ID Enumeration
 
 ![Token-Access](/assets/posts/tokens-access-refresh-id.png)
 
