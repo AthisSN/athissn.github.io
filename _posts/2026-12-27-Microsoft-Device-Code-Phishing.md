@@ -1,17 +1,23 @@
 ---
 title: "Microsoft Device Code Phishing"
 date: 2026-12-27T14:30:00+05:30
-categories: ["Red Teaming", "Identity Security"]
+categories: ["Red Teaming", "Initial Access"]
 tags: ["oauth", "device-code-flow", "microsoft-entra", "phishing", "graph-api"]
 ---
+
+![Main](/assets/posts/Main.png)
 
 ## The Pre-OAuth Era of Credential Theft
 
 Before the widespread adoption of federated identity and OAuth 2.0, red team engagements and advanced threat actors relied almost exclusively on direct credential interception to achieve initial access. The standard operational procedure involved deploying phishing pages that perfectly replicated corporate login portals, capturing plaintext passwords as users typed them, and then attempting to authenticate through legitimate SSO endpoints using those stolen credentials. While effective in environments without Multi-Factor Authentication (MFA), this approach generated substantial defensive telemetry. Failed login attempts triggered account lockout policies, impossible travel detections flagged geographic anomalies when attackers authenticated from different ASNs than the victim, and MFA push notifications alerted users to unauthorized access attempts in real-time. When operators sought to bypass MFA, they turned to session cookie theft via XSS or malware-infected browsers, but these techniques required prior endpoint compromise and were inherently fragile - cookies expired, sessions terminated on password reset, and browser fingerprinting increasingly invalidated stolen sessions. These high-friction behaviors made traditional credential theft a prime target for defensive controls, forcing attackers into a constant cycle of developing new evasion techniques against increasingly sophisticated identity protection systems.
 
-The fundamental limitation of pre-OAuth phishing was its dependence on *credential possession*. Attackers needed the actual username and password combination to authenticate, and every authentication attempt created observable signals at the identity provider level. Even with perfect phishing page replication and flawless email delivery, the moment credentials were used against the real IdP, detection mechanisms activated. This created an inherent ceiling on operational stealth: no matter how convincing the lure, the authentication event itself remained detectable because it occurred outside the bounds of normal protocol behavior. Defenders could build reliable detection rules around failed logins, unusual user agents, and anomalous geolocation patterns because the attack necessarily violated expected authentication norms.
+The fundamental limitation of pre-OAuth phishing was its dependence on *credential possession*. Attackers needed the actual username and password combination to authenticate, and every authentication attempt created observable signals at the identity provider level. 
+
+Even with perfect phishing page replication and flawless email delivery, the moment credentials were used against the real IdP, detection mechanisms activated. This created an inherent ceiling on operational stealth: no matter how convincing the lure, the authentication event itself remained detectable because it occurred outside the bounds of normal protocol behavior. Defenders could build reliable detection rules around failed logins, unusual user agents, and anomalous geolocation patterns because the attack necessarily violated expected authentication norms.
 
 ## The Paradigm Shift Introduced by Device Code Phishing
+
+![Introduction](/assets/posts/device-code-header.png)
 
 The strategic weaponization of the OAuth 2.0 Device Authorization Grant fundamentally altered the initial access landscape by offering attackers an authentication mechanism that operates entirely within legitimate protocol boundaries. Prior to this shift, operators were constrained by the need to intercept or guess credentials before reaching the identity provider. With device code phishing, attackers gained the ability to obtain valid OAuth tokens through Microsoft’s own authentication infrastructure, with users willingly completing MFA and consent prompts on `login.microsoftonline.com`. Unlike traditional phishing where the attacker owns the authentication interface, device code phishing cedes the authentication boundary entirely to Microsoft - the attacker only controls flow initiation and token consumption. This paradigm shift moved the focus from stealing credentials to hijacking authorization flows, drastically reducing observable attack surface at the identity layer and forcing defenders to distinguish between legitimate and malicious device authentications when both produce identical audit logs.
 
@@ -85,7 +91,9 @@ These groups share common operational patterns: they treat OAuth tokens as first
 
 ## Microsoft Tokens: Access Tokens, Refresh Tokens, Scopes, and Entra ID Enumeration Depth
 
-Understanding the token taxonomy is essential for both executing and defending against device code phishing. Microsoft’s identity platform issues multiple token types with distinct purposes, lifetimes, and security properties. Confusing these tokens leads to operational failures during attacks and blind spots during defense. Critically, **the scopes embedded in your tokens directly define your enumeration ceiling within the target tenant's Entra ID** - no amount of technical skill can extract data beyond what the token's `scp` or `roles` claims permit.
+![Token-Access](/assets/posts/token-access-refresh-id.png)
+
+Understanding the token taxonomy is essential for both executing and defending against device code phishing. Microsoft’s identity platform issues multiple token types with distinct purposes, lifetimes, and security properties. Confusing these tokens leads to operational failures during attacks and blind spots during defense.
 
 ### Access Tokens
 Access tokens are short-lived bearer tokens (typically 60-90 minutes) that grant immediate access to protected resources like Microsoft Graph, Exchange Online, or SharePoint. They contain claims about the authenticated user, the client application, and the granted scopes. Access tokens are **not** meant to be stored long-term; they are consumed immediately upon receipt and discarded after expiration. In device code phishing, the access token provides your initial foothold - it allows you to make authenticated API calls right away. However, relying solely on access tokens is operationally unsustainable due to their brief lifetime. Every 60-90 minutes, you would need to re-prompt the victim for authentication, which is both impractical and highly detectable.
@@ -112,7 +120,7 @@ When you complete a successful device code phishing operation against Microsoft,
 }
 ```
 
-**The refresh token is your crown jewel.** It is the artifact that transforms a one-time authentication event into persistent access. Operational success depends entirely on secure storage, timely rotation (using the refresh token to get a new refresh token before expiration), and careful usage patterns that avoid triggering Microsoft’s refresh token anomaly detection. Treat refresh tokens with the same operational security as private keys — encrypt them at rest, limit exposure in memory, and never transmit them over unencrypted channels.
+**The refresh token is your crown jewel.** It is the artifact that transforms a one-time authentication event into persistent access. Operational success depends entirely on secure storage, timely rotation (using the refresh token to get a new refresh token before expiration), and careful usage patterns that avoid triggering Microsoft’s refresh token anomaly detection. Treat refresh tokens with the same operational security as private keys - encrypt them at rest, limit exposure in memory, and never transmit them over unencrypted channels.
 
 ### How Token Scopes Define Your Entra ID Enumeration Ceiling
 
@@ -144,6 +152,8 @@ For deep tenant mapping, the ideal scope combination is `User.Read.All + Group.R
 
 ## OAuth 2.0 101
 
+![OAuth-2.0](/assets/posts/oauth-2-101.png)
+
 OAuth 2.0 is an authorization framework - not an authentication protocol - that enables third-party applications to obtain limited access to user accounts on an HTTP service. It decouples authentication (verifying who the user is) from authorization (granting what the application can do). This separation is what makes OAuth powerful and, simultaneously, what makes it exploitable.
 
 The core participants in any OAuth 2.0 flow are:
@@ -163,9 +173,11 @@ OAuth 2.0 defines several grant types optimized for different application archit
 | Resource Owner Password | Legacy trusted apps (discouraged) | User credentials sent directly to client |
 | **Device Authorization** | **Input-constrained devices** | **User authenticates on separate device** |
 
-The Device Authorization Grant (RFC 8628) was designed specifically for devices lacking browsers or input capabilities: smart TVs, IoT sensors, CLI tools, and headless servers. The fundamental insight is elegant: if the device can’t display a login page, let the user authenticate on a device that *can* (their phone or laptop), then link the two sessions through a short-lived user code. This design assumption - that the device initiating the flow is genuinely input-constrained — is the trust model that device code phishing exploits.
+The Device Authorization Grant (RFC 8628) was designed specifically for devices lacking browsers or input capabilities: smart TVs, IoT sensors, CLI tools, and headless servers. The fundamental insight is elegant: if the device can’t display a login page, let the user authenticate on a device that *can* (their phone or laptop), then link the two sessions through a short-lived user code. This design assumption - that the device initiating the flow is genuinely input-constrained - is the trust model that device code phishing exploits.
 
 ## Device Code Flow in OAuth 2.0
+
+![Device-Code-Flow](/assets/posts/device-code-flpw.png)
 
 The Device Authorization Grant follows a six-step sequence that separates the authorization request from the user authentication:
 
@@ -225,38 +237,11 @@ Microsoft’s device code flow includes a consent screen that displays the appli
 -   **Attacker-Registered Applications:** Can register any name and publisher string. An attacker might register "IT Security Compliance Tool" published by "Contoso Internal Services" - visually indistinguishable from legitimate internal applications on the consent screen.
 -   **Admin Consent Bypass:** If the targeted user has previously granted admin consent to the attacker’s application (or if the application requests only delegated permissions that don’t require admin approval), the consent screen may be skipped entirely for returning users. This enables silent re-authentication on subsequent phishing attempts.
 
-### Tenant Configuration Dependencies
+### Microsoft Device Code Flow Weaknesses
 
-Microsoft’s device code flow behavior is heavily influenced by tenant-level Conditional Access policies and application registration settings:
+The most critical operational constraint in the device code flow is the hard 900-second (15-minute) expiration window for the `device_code`, which forces attackers to maintain real-time interaction with victims and prevents pre-generation of codes for opportunistic targeting; failed attempts within this narrow window leave audit trails without yielding tokens, significantly increasing detection risk per attempt. **Dynamic device code phishing frameworks solve this constraint** by automating code generation, victim delivery, and token harvesting into a single orchestrated pipeline that maximizes success probability within the 15-minute window while minimizing failed-attempt telemetry, and we will explore dynamic device code phishing architecture, automation frameworks, and operational workflows in detail in upcoming articles.
 
--   **Public Client Settings:** Applications must be configured as "public clients" to use device code flow without a client secret. Many organizations inadvertently allow public client registrations.
--   **Device Compliance Requirements:** Conditional Access policies may require compliant devices for token issuance. Attackers must either spoof device compliance claims or target users/authenticate from already-compliant devices.
--   **Legacy Authentication Blocks:** Some tenants block legacy authentication protocols but permit OAuth 2.0 device code flow. This creates a paradoxical situation where "secure" configurations actually enable device code phishing while blocking older attack vectors.
--   **Consent Policies:** Tenant-wide consent settings determine whether users can consent to applications themselves or require administrator approval. Permissive consent policies dramatically expand the attack surface.
-
-## Microsoft Device Code Flow Weaknesses
-
-The device code flow’s security model contains inherent weaknesses that stem from its original design assumptions being violated by adversarial use. These are not implementation bugs but architectural tensions between usability and security:
-
-### 1. Trust in the Verification URI
-Users are conditioned to trust `microsoft.com/devicelogin` because it is Microsoft’s official domain. The device code flow *requires* users to authenticate on this domain - there is no alternative. This means the attacker doesn’t need to spoof the login page; they need only to direct users to the *real* login page with a code that links to the attacker’s application. The security boundary shifts from "is this the real login page?" (trivially verifiable) to "should I authorize this application?" (cognitively demanding and easily manipulated through pretexting).
-
-### 2. User Code as the Sole Linkage Mechanism
-The `user_code` is the only cryptographic binding between the device initiating the flow and the user completing authentication. It is intentionally short and human-enterable (8 characters typically), making it susceptible to brute-force prediction if the entropy is insufficient. While Microsoft’s current implementation uses adequate randomness, the protocol specification allows for weaker implementations. More critically, the user code provides no authentication of the *client* - any application knowing the code can poll for tokens. There is no mutual authentication between client and authorization server during the polling phase.
-
-### 3. Absence of Binding to Initiating Device
-The device code flow was designed for input-constrained devices, but the protocol does not cryptographically bind the token issuance to the specific device that initiated the request. Once tokens are issued, they can be used from any device, anywhere. An attacker initiates the flow from a cloud VPS, the user authenticates from their corporate laptop, and the tokens are exfiltrated to the attacker’s infrastructure. Microsoft’s risk engine attempts to detect this through behavioral analysis, but the protocol itself provides no cryptographic guarantee of device binding.
-
-### 4. Consent Screen Cognitive Load
-The consent screen asks users to evaluate application permissions they likely don’t understand. "Read your mail," "Access your calendar," "Sign in as you" - these permission descriptions are abstract and lack context about *why* the application needs them. Under time pressure or authority-based pretexts ("IT requires this for compliance"), users routinely consent to excessive permissions. The consent mechanism assumes rational evaluation; adversarial contexts systematically undermine rationality.
-
-### 5. Refresh Token Lifetime vs. Detection Latency
-Default 90-day refresh token lifetimes create a window of opportunity that exceeds most organizations’ detection and response cycles. Even if anomalous token usage is detected on day 30, the attacker has had a month of unfettered access. Shorter token lifetimes improve security but degrade usability for legitimate device code scenarios (imagine re-authenticating your smart TV weekly). Microsoft’s default configuration prioritizes usability, creating a structural advantage for attackers.
-
-### 6. Public Client Registration Abuse
-Any user with sufficient tenant permissions can register a public client application and configure it for device code flow. There is no vetting process for application names, publishers, or intended use cases. An insider threat or compromised admin account can register "Corporate VPN Authenticator" as a public client and immediately begin phishing colleagues. The barrier to entry is administrative access, not technical sophistication.
-
-## Practical: Leveraging GraphSpy for Device Code Phishing Operations
+## Dexterity: Device Code Phishing with GraphSpy
 
 ### Introduction to GraphSpy
 
@@ -272,57 +257,12 @@ Key capabilities relevant to device code phishing follow-up include:
 -   **Teams Data Extraction:** Access chat history, channel messages, and shared files within Microsoft Teams.
 -   **Token Management:** Automatic refresh token rotation, scope validation, and session persistence across tool restarts.
 
-### Integrating GraphSpy into Device Code Phishing Workflow
+Here is the corrected and updated Markdown content with the requested changes applied to the detection section and weaknesses:
 
-After successfully harvesting tokens through a device code phishing operation, GraphSpy becomes the primary interface for validating access and conducting post-compromise activities:
+### Defensive Countermeasures: Detecting Device Code Phishing & Post-Exploitation
 
-1.  **Token Validation & Scope Assessment:**
-    ```bash
-    graphspy --refresh-token "0.AXoA..." --validate
-    ```
-    Immediately verify the refresh token is functional and enumerate granted scopes. Confirm that the token provides the expected access level before proceeding. Invalid or scope-limited tokens waste operational time and may indicate the user denied consent or Conditional Access blocked issuance. **This step is non-negotiable** — attempting enumeration without confirming scopes guarantees wasted effort and increased detection risk from repeated 403 errors.
+Defending against device code phishing requires detecting both the initial authentication anomaly and the subsequent post-compromise activity. Organizations should implement layered detection across the identity and API access layers:
 
-2.  **Automated Token Refresh Configuration:**
-    GraphSpy stores refresh tokens in encrypted local storage and automatically exchanges them for fresh access tokens before expiration. Configure the refresh interval conservatively (every 30-45 minutes for 60-minute access tokens) to avoid last-second failures during critical operations. Never operate with an access token that is within 5 minutes of expiration.
-
-3.  **Reconnaissance Phase:**
-    ```bash
-    # Enumerate user profile and permissions
-    graphspy --refresh-token "0.AXoA..." --me
-    
-    # List accessible mailboxes and permissions
-    graphspy --refresh-token "0.AXoA..." --mail-folders
-    
-    # Enumerate OneDrive root and recent files
-    graphspy --refresh-token "0.AXoA..." --drive-root
-    ```
-    Conduct systematic enumeration before targeted extraction. Understand the scope of access, identify high-value data locations, and map the organizational structure. This reconnaissance informs prioritization and reduces the risk of accessing low-value resources that generate unnecessary audit trail volume.
-
-4.  **Targeted Data Collection:**
-    ```bash
-    # Search emails for specific keywords
-    graphspy --refresh-token "0.AXoA..." --mail-search "password OR credential OR confidential"
-    
-    # Download specific OneDrive files
-    graphspy --refresh-token "0.AXoA..." --drive-item "/Documents/Q3_Financial_Report.xlsx" --download
-    
-    # Export Teams channel messages
-    graphspy --refresh-token "0.AXoA..." --teams-channel "General" --messages --export json
-    ```
-    Execute precise, scoped queries rather than bulk downloads. Bulk operations generate distinctive telemetry patterns (high API call volume, large data transfers) that trigger anomaly detection. Targeted queries mimic legitimate user behavior and stay within normal usage baselines.
-
-5.  **Operational Security During GraphSpy Usage:**
-    -   **Rate Limit Adherence:** GraphSpy respects Microsoft Graph throttling headers automatically, but configure additional delays between requests during sensitive operations. Aggressive querying is the most common cause of device code phishing detection *post*-compromise.
-    -   **Audit Trail Awareness:** Every Graph API call generates an Azure AD sign-in log and potentially a Unified Audit Log entry. Assume all actions are logged. Operate accordingly.
-    -   **Token Compartmentalization:** Use separate refresh tokens for different operational phases. If one token is revoked due to suspicious activity, others remain viable.
-    -   **Clean Exit:** When concluding operations, use GraphSpy’s token revocation capability or manually call `/me/revokeSignInSessions` to invalidate harvested tokens. Leave no active sessions that could be discovered during incident response.
-
-### Defensive Countermeasures Against GraphSpy-Assisted Exploitation
-
-Organizations can detect and mitigate GraphSpy-enabled post-compromise activities through several control layers:
-
--   **Graph API Anomaly Detection:** Monitor for API call patterns inconsistent with legitimate application usage. GraphSpy generates sequential, programmatic API calls lacking the burst/pause patterns of interactive user sessions. SIEM rules should flag high-frequency Graph API access from single tokens, especially outside business hours.
--   **Impossible Travel for API Access:** Correlate Graph API source IPs with user authentication locations. If a user authenticated from New York but their refresh token is being used to call Graph API from a cloud provider ASN in another continent within minutes, trigger investigation.
--   **Application Consent Auditing:** Regularly review OAuth application consents granted by users. Flag applications with generic names, unverified publishers, or excessive permission scopes. Revoke consents for suspicious applications proactively.
--   **Refresh Token Risk Policies:** Implement Conditional Access policies that restrict refresh token validity based on device compliance, location, and risk score. High-risk refresh tokens should require re-authentication rather than silent renewal.
--   **Data Loss Prevention Integration:** Apply DLP policies to Graph API responses. Even if an attacker obtains valid tokens, DLP can block or alert on sensitive data extraction attempts based on content classification.
+-   **Device Code Authentication Anomalies:** Monitor Azure AD sign-in logs for device code flow authentications originating from non-corporate ASNs, unusual user agents, or geographic locations inconsistent with the user’s baseline. Flag consent grants to applications with unverified publishers, generic names, or excessive delegated permissions. Correlate device code sign-ins with immediate token refresh activity - legitimate device flows typically have a delay between initial auth and first refresh; rapid sequential refreshes indicate automated tooling like GraphSpy.
+-   **Graph API Behavioral Baselines:** Establish per-user and per-application baselines for Graph API call volume, endpoint diversity, and temporal patterns. Programmatic tools generate uniform request intervals, lack pagination gaps, and access endpoints in deterministic sequences unlike interactive users. Alert on tokens accessing `Directory.Read.All`, `Application.Read.All`, or `RoleManagement.Read.Directory` scopes without corresponding legitimate application registration or admin approval workflows. These high-privilege scopes are rarely granted via user-consented device code flows in mature environments.
+-   **Token Lifetime & Refresh Token Risk Policies:** Implement Conditional Access policies that restrict refresh token validity based on device compliance, location risk score, and sign-in frequency. High-risk refresh tokens should require re-authentication rather than silent renewal. Reduce default refresh token lifetimes for sensitive roles to compress the attacker’s operational window below typical detection latency thresholds.
