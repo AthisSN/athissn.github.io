@@ -17,6 +17,32 @@ The strategic weaponization of the OAuth 2.0 Device Authorization Grant fundamen
 
 This evolution mirrors the MSI backdooring transformation discussed previously: just as MSI backdoors shifted execution from suspicious executables to trusted installer processes, device code phishing shifts authentication from fake login pages to genuine Microsoft endpoints. Both techniques exploit trust in legitimate Windows/Microsoft infrastructure rather than attempting to circumvent it. The security boundary moves from "is this binary/page legitimate?" to "is this authorized usage pattern expected?" — a far more cognitively demanding question for both users and automated defenses. Where MSI backdoors preserved digital signatures and file hashes, device code phishing preserves authentication telemetry and consent records. In both cases, the attack succeeds not by breaking security controls but by operating precisely within their intended parameters.
 
+## Static vs. Dynamic Device Code Phishing: Constraints and Evolution
+
+Early implementations of device code phishing suffered from significant operational constraints that limited their effectiveness in mature security environments. Understanding these limitations is essential for appreciating why modern dynamic approaches have become the standard.
+
+### Constraints of Static Device Code Phishing
+
+Static device code phishing uses a single, pre-registered Azure AD application with fixed configuration. This approach introduces several critical weaknesses:
+
+-   **Single Point of Failure:** If the registered application is detected and revoked by tenant administrators, all ongoing operations cease immediately. There is no fallback mechanism.
+-   **Fixed Scope Limitations:** The application's API permissions are configured at registration time and cannot be adjusted per-target. An app registered with `User.Read` cannot suddenly access `Mail.Read` or `Directory.Read.All` without re-registration and re-consent.
+-   **Consent Screen Fingerprinting:** Every victim sees the exact same application name, publisher, and icon. Once one user reports the suspicious consent prompt, security teams can block that specific application ID tenant-wide, neutralizing the entire campaign.
+-   **Token Lifetime Rigidity:** Static apps use default token lifetime policies. Operators cannot adjust refresh token duration or access token validity based on target environment risk tolerance.
+-   **No Adaptive Pretexting:** The application metadata is immutable. You cannot tailor the displayed app name to match different departmental contexts (e.g., "HR Portal" for HR targets vs. "IT Compliance Tool" for sysadmins).
+
+### How Dynamic Device Code Phishing Resolves These Constraints
+
+Dynamic device code phishing generates unique Azure AD applications programmatically for each campaign or even each target user. This is typically achieved through automation frameworks that interact with the Microsoft Graph API or Azure Resource Manager to create, configure, and delete applications on-demand.
+
+-   **Ephemeral Application Lifecycle:** Each phishing operation uses a freshly registered application that is deleted after token harvest or upon detection. There is no persistent artifact for defenders to revoke.
+-   **Context-Aware Scope Negotiation:** Applications are registered with scopes tailored to the specific pretext and target role. A campaign targeting finance staff requests `Files.ReadWrite.All` for SharePoint access; one targeting executives requests `Mail.Read` and `Calendars.Read`. Scopes are determined dynamically based on reconnaissance data.
+-   **Unique Consent Fingerprints:** Each generated application has distinct names, icons, and publisher strings. Even if one user reports the consent prompt, blocking that specific app ID does not affect other campaign instances.
+-   **Adaptive Token Policies:** Dynamic registration allows configuration of custom token lifetime policies per application, enabling operators to balance persistence needs against detection risk based on target environment maturity.
+-   **Pretext-Aligned Metadata:** Application names, descriptions, and branding are generated to match the specific social engineering narrative being deployed. The consent screen reinforces the pretext rather than contradicting it.
+
+The shift from static to dynamic represents the same maturation curve seen in other offensive disciplines: from hardcoded payloads to polymorphic generators, from fixed C2 infrastructure to domain-fronted ephemeral endpoints. Dynamic device code phishing transforms the technique from a brittle proof-of-concept into a resilient operational capability.
+
 ## Phishing Ops 101
 
 Phishing operations have evolved far beyond the era of credential harvesting pages that mimic login portals and rely on users voluntarily typing their passwords. Traditional phishing is noisy, easily blocked by modern email gateways, and increasingly ineffective against organizations enforcing Multi-Factor Authentication (MFA). Even when credentials are successfully harvested, MFA prompts often alert the legitimate user to unauthorized access attempts, triggering immediate password resets and account lockouts. The operational ceiling for traditional phishing has been hit; attackers needed a method that bypasses MFA entirely, generates no suspicious login alerts, and provides persistent access without ever touching the user's plaintext password.
@@ -57,9 +83,9 @@ Device code phishing has transitioned from a novel research technique to a stand
 
 These groups share common operational patterns: they treat OAuth tokens as first-class credentials equivalent to passwords, they automate token lifecycle management, and they design pretexts specifically around the *device code experience* rather than generic login scenarios. The sophistication gap between early adopters and current practitioners has narrowed significantly; what was once a specialized technique is now commodity infrastructure available through underground markets.
 
-## Microsoft Tokens: Access Tokens, Refresh Tokens, and What You Receive
+## Microsoft Tokens: Access Tokens, Refresh Tokens, Scopes, and Entra ID Enumeration Depth
 
-Understanding the token taxonomy is essential for both executing and defending against device code phishing. Microsoft’s identity platform issues multiple token types with distinct purposes, lifetimes, and security properties. Confusing these tokens leads to operational failures during attacks and blind spots during defense.
+Understanding the token taxonomy is essential for both executing and defending against device code phishing. Microsoft’s identity platform issues multiple token types with distinct purposes, lifetimes, and security properties. Confusing these tokens leads to operational failures during attacks and blind spots during defense. Critically, **the scopes embedded in your tokens directly define your enumeration ceiling within the target tenant's Entra ID** — no amount of technical skill can extract data beyond what the token's `scp` or `roles` claims permit.
 
 ### Access Tokens
 Access tokens are short-lived bearer tokens (typically 60-90 minutes) that grant immediate access to protected resources like Microsoft Graph, Exchange Online, or SharePoint. They contain claims about the authenticated user, the client application, and the granted scopes. Access tokens are **not** meant to be stored long-term; they are consumed immediately upon receipt and discarded after expiration. In device code phishing, the access token provides your initial foothold — it allows you to make authenticated API calls right away. However, relying solely on access tokens is operationally unsustainable due to their brief lifetime. Every 60-90 minutes, you would need to re-prompt the victim for authentication, which is both impractical and highly detectable.
@@ -87,6 +113,34 @@ When you complete a successful device code phishing operation against Microsoft,
 ```
 
 **The refresh token is your crown jewel.** It is the artifact that transforms a one-time authentication event into persistent access. Operational success depends entirely on secure storage, timely rotation (using the refresh token to get a new refresh token before expiration), and careful usage patterns that avoid triggering Microsoft’s refresh token anomaly detection. Treat refresh tokens with the same operational security as private keys — encrypt them at rest, limit exposure in memory, and never transmit them over unencrypted channels.
+
+### How Token Scopes Define Your Entra ID Enumeration Ceiling
+
+The scopes granted during the device code consent process are embedded as claims in every access token issued thereafter. These scopes are the absolute boundary of your operational reach within the target tenant. Decode the JWT payload of your access token and examine the `scp` claim (for delegated permissions) or `roles` claim (for application permissions):
+
+```json
+{
+  "scp": "User.Read Mail.Read Files.Read.All",
+  "roles": [],
+  "tid": "tenant-id-here"
+}
+```
+
+Your enumeration depth is strictly determined by these values:
+
+| Scope Claim | Entra ID Enumeration Capability |
+| :--- | :--- |
+| `User.Read` | Read own profile only. Cannot enumerate other users, groups, or directory objects. |
+| `User.ReadBasic.All` | List all users with basic properties (displayName, mail, jobTitle). No sensitive attributes. |
+| `User.Read.All` | Full read access to all user profiles including sensitive properties (mobilePhone, officeLocation, manager relationships). |
+| `Group.Read.All` | Enumerate all security groups, distribution lists, membership, and group metadata. Critical for mapping privilege hierarchies. |
+| `Directory.Read.All` | Full read access to all directory objects: users, groups, devices, applications, service principals, administrative units, and role assignments. This is the maximum delegated enumeration scope. |
+| `Application.Read.All` | Enumerate all registered applications, their permissions, secrets, and owners. Essential for identifying high-value service principals. |
+| `RoleManagement.Read.Directory` | Read Entra ID role assignments, eligible assignments, and PIM configurations. Maps administrative privilege distribution. |
+
+**Critical Operational Insight:** If your token lacks `Directory.Read.All`, you *cannot* enumerate the full tenant regardless of tool sophistication. GraphSpy, BloodHound, or any other enumeration tool will return 403 Forbidden errors for endpoints beyond your scope. Always validate scopes *before* launching enumeration campaigns. Requesting excessive scopes during the initial device code flow increases consent screen suspicion; requesting insufficient scopes renders post-compromise enumeration useless. The art lies in requesting the *minimum viable scope set* that achieves your engagement objectives while maintaining plausible consent behavior.
+
+For deep tenant mapping, the ideal scope combination is `User.Read.All + Group.Read.All + Directory.Read.All + Application.Read.All`. This grants comprehensive visibility into identities, relationships, applications, and privilege structures without requiring administrator-level application permissions that would trigger admin consent workflows and generate high-severity audit events.
 
 ## OAuth 2.0 101
 
@@ -226,7 +280,7 @@ After successfully harvesting tokens through a device code phishing operation, G
     ```bash
     graphspy --refresh-token "0.AXoA..." --validate
     ```
-    Immediately verify the refresh token is functional and enumerate granted scopes. Confirm that the token provides the expected access level before proceeding. Invalid or scope-limited tokens waste operational time and may indicate the user denied consent or Conditional Access blocked issuance.
+    Immediately verify the refresh token is functional and enumerate granted scopes. Confirm that the token provides the expected access level before proceeding. Invalid or scope-limited tokens waste operational time and may indicate the user denied consent or Conditional Access blocked issuance. **This step is non-negotiable** — attempting enumeration without confirming scopes guarantees wasted effort and increased detection risk from repeated 403 errors.
 
 2.  **Automated Token Refresh Configuration:**
     GraphSpy stores refresh tokens in encrypted local storage and automatically exchanges them for fresh access tokens before expiration. Configure the refresh interval conservatively (every 30-45 minutes for 60-minute access tokens) to avoid last-second failures during critical operations. Never operate with an access token that is within 5 minutes of expiration.
